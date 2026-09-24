@@ -1,0 +1,24 @@
+Upstream source of donor/.
+
+repo    https://github.com/CyberJalagam/ImsService
+branch  t-alps-p0.mp1-V5.237
+commit  db7358b
+sha256  1abd70dcd2f2a2e515526cbe2dedb3af4db14abc15db3344dd239d752e51123b
+        (GitHub tarball of that commit, prefix CyberJalagam-ImsService-db7358b)
+
+Content: MediaTek alps Android 9 (P) ImsService application, package
+com.mediatek.ims, declaring .MtkDynamicImsService with the action
+android.telephony.ims.ImsService.
+
+Local changes:
+- The four upstream Android.mk files are renamed to Android.mk.upstream so
+  the build does not pick them up; they reference MediaTek-internal paths.
+  They are kept verbatim for reference.
+- A few files carry the minimal changes needed to build and run on
+  LineageOS 20. Each change is marked with a "Port:" comment.
+- Files that needed larger changes are excluded from the build in
+  ../Android.mk (IMS_EXCLUDE) and replaced by copies under ../src.
+
+MediaTek license headers are unchanged. Code outside this directory
+(../src, ../src-m, ../compat, ../hidl-stubs, ../res-default and the
+makefiles) is not part of the upstream source.
