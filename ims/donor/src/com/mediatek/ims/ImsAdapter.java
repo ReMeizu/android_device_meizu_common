@@ -522,6 +522,8 @@ public class ImsAdapter extends Handler {
         mIO.start();
     }
 
+    private int mProxyRetries = 0;
+
     public IImsa getImsaProxy() {
         if (mImsaProxy != null) {
             return mImsaProxy;
@@ -543,10 +545,18 @@ public class ImsAdapter extends Handler {
         }
         if (mImsaProxy == null) {
             // if service is not up, treat it like death notification to try to get service again
+            // Port: with IMS disabled mtkmal never opens volte_imsm and a fixed 1 s
+            // retry keeps the process awake. Back off up to 60 s; the first retries
+            // stay fast for the boot-time race with mtkmal.
+            long delay = Math.min((long) IIMSA_GET_SERVICE_DELAY_MILLIS << Math.min(mProxyRetries, 6),
+                    60000L);
+            mProxyRetries++;
             this.sendMessageDelayed(
                     this.obtainMessage(MSG_IMSA_EVENT_PROXY_DEAD,
                             mImsaProxyCookie.incrementAndGet()),
-                    IIMSA_GET_SERVICE_DELAY_MILLIS);
+                    delay);
+        } else {
+            mProxyRetries = 0;
         }
         return mImsaProxy;
     }

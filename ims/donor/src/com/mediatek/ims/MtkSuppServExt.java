@@ -893,7 +893,10 @@ public class MtkSuppServExt extends Handler {
     }
 
     private void saveSubId(int subId) {
-        TelephonyManager.setTelephonyProperty(mPhoneId,
+        // Port: TelephonyManager.setTelephonyProperty(int, String, String) was
+        // removed in Android 11 while getTelephonyProperty() remains. The
+        // replacement keeps the same comma-separated per-phoneId format.
+        com.mediatek.ims.port.TelephonyProperty.set(mPhoneId,
                 SYS_PROP_SUB_ID_KEY, Integer.toString(subId));
     }
 

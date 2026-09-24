@@ -38,20 +38,16 @@ package com.mediatek.ims.internal;
 // for Data usage
 import android.telephony.TelephonyManager;
 import android.content.Context;
-import android.net.IConnectivityManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkInfo;
 import android.net.NetworkCapabilities;
-import android.net.NetworkStats;
 import android.os.INetworkManagementService;
 import android.os.IBinder;
 import android.os.ServiceManager;
 import android.os.RemoteException;
 import android.os.PersistableBundle;
 import java.util.Objects;
-import static android.net.NetworkStats.UID_ALL;
-import static android.net.NetworkStats.INTERFACES_ALL;
 
 import com.mediatek.ims.common.SubscriptionManagerHelper;
 
@@ -204,36 +200,12 @@ public class ImsVTUsageManager {
             return null;
         }
 
-        // ====================================================================
-        // Calculate the usage of ViLTE IMS
-        //
-        IBinder b = ServiceManager.getService(Context.NETWORKMANAGEMENT_SERVICE);
-        INetworkManagementService mNetworkManager = INetworkManagementService.Stub.asInterface(b);
-
-        try {
-            // should use UID_ALL = -1
-            NetworkStats uidSnapshot = mNetworkManager.getNetworkStatsUidDetail(UID_ALL, INTERFACES_ALL);
-
-            int VILTE_UID = 1000;
-            long usage_ImsTaginImsInterface = getTaggedSnapshot(uidSnapshot, VILTE_UID, mActiveImsIface, ImsVTProviderUtil.TAG_VILTE_MOBILE + mId);
-            //long usage_WifiTaginImsInterface = getTaggedSnapshot(uidSnapshot, VILTE_UID, mActiveImsIface, ImsVTProviderUtil.TAG_VILTE_WIFI + mId);
-            long usage_WifiTaginWifiInterface = getTaggedSnapshot(uidSnapshot, VILTE_UID, mActiveWifiIface, ImsVTProviderUtil.TAG_VILTE_WIFI + mId);
-
-            mUsage.setLteUsage(usage_ImsTaginImsInterface- mInitialUsage.getLteUsage());
-            mUsage.setWifiUsage(usage_WifiTaginWifiInterface- mInitialUsage.getWifiUsage());
-
-            mVTProviderUtil.usageSet(mId, usage_ImsTaginImsInterface, ImsVTProviderUtil.TAG_VILTE_MOBILE);
-            mVTProviderUtil.usageSet(mId, usage_WifiTaginWifiInterface, ImsVTProviderUtil.TAG_VILTE_WIFI);
-
-            Log.d(TAG, "[ID=" + mId + "] [onRequestCallDataUsage] Finish (VIWIFI usage:" +
-                    usage_WifiTaginWifiInterface + ")");
-
-            return mUsage;
-
-        } catch (RemoteException e) {
-            Log.d(TAG, "Exception:" + e);
-            return null;
-        }
+        // Port: ViLTE data usage accounting is not ported. It used
+        // INetworkManagementService.getNetworkStatsUidDetail(), removed in
+        // Android 11; NetworkStatsManager would need a rewrite of this method.
+        // It only reports video call traffic, and callers already handle null.
+        Log.d(TAG, "[onRequestCallDataUsage] ViLTE usage accounting is not ported to A11");
+        return null;
     }
 
     private boolean canRequestDataUsage() {
@@ -278,53 +250,8 @@ public class ImsVTUsageManager {
         }
     }
 
-    // Example of network info file:
-    //
-    //     idx              2
-    //     iface            ccmni1
-    //     acct_tag_hex     0x0
-    //     uid_tag_int      0
-    //     cnt_set          0           // foreground or background
-    //     rx_bytes         3085
-    //     rx_packets       15
-    //     tx_bytes         827
-    //     tx_packets       15
-    //     rx_tcp_bytes     366
-    //     rx_tcp_packets   6
-    //     rx_udp_bytes     2719
-    //     rx_udp_packets   9
-    //     rx_other_bytes   0
-    //     rx_other_packets 0
-    //     tx_tcp_bytes     252
-    //     tx_tcp_packets   6
-    //     tx_udp_bytes     575
-    //     tx_udp_packets   9
-    //     tx_other_bytes   0
-    //     tx_other_packets 0
-    private long getTaggedSnapshot(NetworkStats uidSnapshot, int match_uid, String iface, int tag) {
-
-        Log.i(TAG, "getTaggedSnapshot match_uid:" + match_uid + ", iface:" + iface + ", tag:" + NetworkStats.tagToString(tag));
-
-        long TotalBytes = 0;
-        NetworkStats.Entry entry = null;
-
-        for (int j = 0; j < uidSnapshot.size(); j++) {
-
-            entry = uidSnapshot.getValues(j, entry);
-
-            if (Objects.equals(entry.iface, iface) && entry.uid == match_uid && entry.tag == tag) {
-
-                Log.i(TAG, "getTaggedSnapshot entry:" + entry.toString());
-
-                TotalBytes += entry.rxBytes;
-                TotalBytes += entry.txBytes;
-                Log.i(TAG, "getTaggedSnapshot entry.rxBytes:" + Long.toString(entry.rxBytes) +
-                        ", entry.txBytes:" + Long.toString(entry.txBytes));
-            }
-        }
-        Log.i(TAG, "TotalBytes:" + Long.toString(TotalBytes));
-        return TotalBytes;
-    }
-    //
+    // Port: getTaggedSnapshot(NetworkStats, ...) removed. Its only caller was the
+    // ViLTE usage block above, and the NetworkStats internals it used are hidden
+    // in the connectivity module.
 }
 

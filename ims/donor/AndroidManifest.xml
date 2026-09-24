@@ -44,7 +44,19 @@
         <uses-library android:name="com.mediatek.ims.plugin" android:required="false" />
         <uses-library android:name="com.mediatek.ims.legacy" android:required="false" />
 
+        <!-- WifiOffloadService loads the vendor JNI library libwfo_jni.so.
+             Without VNDK-lite a vendor library reaches an app only as a vendor
+             public library (/vendor/etc/public.libraries.txt, listed by the
+             device tree), and for targetSdkVersion > 30 only if the app names
+             it here. required="false" keeps the package installable without it. -->
+        <uses-native-library android:name="libwfo_jni.so" android:required="false" />
+
+        <!-- android:exported is mandatory for a component with an
+             intent-filter at targetSdkVersion >= 31; without it the package
+             fails to parse. ImsResolver in com.android.phone binds it from
+             another package, so it must be true. -->
         <service android:name=".MtkDynamicImsService"
+            android:exported="true"
             android:permission="android.permission.BIND_IMS_SERVICE" >
             <intent-filter>
                 <action android:name="android.telephony.ims.ImsService" />

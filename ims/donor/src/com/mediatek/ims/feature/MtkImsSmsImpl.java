@@ -130,8 +130,10 @@ public class MtkImsSmsImpl extends ImsSmsImplBase {
     public void newStatusReportInd(byte[] pdu, String format) {
         SmsMessageBase sms = null;
         if (SmsMessage.FORMAT_3GPP.equals(format)) {
+            // Port: newFromCDS() was removed upstream; createFromPdu() has the
+            // same body (parse the PDU, null on a parse error).
             sms = (SmsMessageBase)
-                    com.android.internal.telephony.gsm.SmsMessage.newFromCDS(pdu);
+                    com.android.internal.telephony.gsm.SmsMessage.createFromPdu(pdu);
         } else if (SmsMessage.FORMAT_3GPP2.equals(format)) {
             sms = (SmsMessageBase)
                     com.android.internal.telephony.cdma.SmsMessage.createFromPdu(pdu);

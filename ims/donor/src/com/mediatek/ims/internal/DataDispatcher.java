@@ -1,7 +1,6 @@
 
 package com.mediatek.ims.internal;
 
-import static android.net.ConnectivityManager.NETID_UNSET;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -22,6 +21,11 @@ import android.os.Message;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.telephony.Rlog;
+// Port: PreciseDataConnectionState listener replaces the removed broadcast.
+import android.telephony.PhoneStateListener;
+import android.telephony.PreciseDataConnectionState;
+import android.telephony.data.ApnSetting;
+import android.telephony.DataFailCause;
 import android.util.SparseArray;
 
 import com.android.internal.telephony.PhoneConstants;
@@ -152,39 +156,46 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
         }
     };
 
-    private BroadcastReceiver mReceiver = new BroadcastReceiver() {
-
+    // Port: Android 11 removed ACTION_PRECISE_DATA_CONNECTION_STATE_CHANGED and
+    // DATA_FAILURE_CAUSE_KEY. PDN bring-up failures now come from
+    // LISTEN_PRECISE_DATA_CONNECTION_STATE: the numeric cause is taken directly
+    // from getLastCauseCode() (msg.obj is an Integer, mFailCauses is not used on
+    // this path) and the APN type is a bit mask. The listener is registered per
+    // subscription, so no subId check is needed.
+    private final PhoneStateListener mPreciseDataListener = new PhoneStateListener() {
         @Override
-        public void onReceive(Context context, Intent intent) {
-            String action = intent.getAction();
-
-            if (action.equalsIgnoreCase(
-                    TelephonyManager.ACTION_PRECISE_DATA_CONNECTION_STATE_CHANGED)) {
-                String type = intent.getStringExtra(PhoneConstants.DATA_APN_TYPE_KEY);
-                String failure = intent.getStringExtra(PhoneConstants.DATA_FAILURE_CAUSE_KEY);
-                int subId = intent.getIntExtra(PhoneConstants.SUBSCRIPTION_KEY,
-                        SubscriptionManager.INVALID_SUBSCRIPTION_ID);
-                logd("ACTION_PRECISE_DATA_CONNECTION_STATE_CHANGED subId: " + subId + ", mSubId: " + mSubId);
-
-                if (mSubId == subId && failure != null && failure.length() > 0) {
-                    logd("onReceive, intent action is " + intent.getAction());
-                    logd("APN: " + type + " failCause: " + failure);
-                    switch(type) {
-                        case PhoneConstants.APN_TYPE_IMS:
-                            Handler imsHandle = mImsConnection.getHandler();
-                            imsHandle.sendMessage(
-                                imsHandle.obtainMessage(MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_FAIL, failure));
-                            break;
-                        case PhoneConstants.APN_TYPE_EMERGENCY:
-                            Handler emcHandle = mEmcConnection.getHandler();
-                            emcHandle.sendMessage(
-                                emcHandle.obtainMessage(MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_FAIL, failure));
-                            break;
-                        default:
-                            loge("UnKnown APN: " + type);
-                            break;
-                    }
-                }
+        public void onPreciseDataConnectionStateChanged(PreciseDataConnectionState state) {
+            if (state == null) {
+                return;
+            }
+            final int cause = state.getLastCauseCode();
+            final int apnTypes = state.getDataConnectionApnTypeBitMask();
+            if (cause == DataFailCause.NONE) {
+                return;
+            }
+            // Port: only a failed bring-up is an activation failure. With a radio
+            // HAL older than 2.0, DataNetwork reports LOST_CONNECTION on every
+            // ordinary teardown; forwarding it could reject the next PDN request
+            // with the old bearer's cause. A real bring-up failure ends in
+            // DATA_DISCONNECTED with the modem's cause, never LOST_CONNECTION.
+            if (state.getState() != TelephonyManager.DATA_DISCONNECTED
+                    || cause == DataFailCause.LOST_CONNECTION) {
+                logd("onPreciseDataConnectionStateChanged: not a bring-up failure (state="
+                        + state.getState() + ", failCause=" + cause + "), ignored");
+                return;
+            }
+            logd("onPreciseDataConnectionStateChanged apnTypes=0x" + Integer.toHexString(apnTypes)
+                    + " failCause=" + cause);
+            if ((apnTypes & ApnSetting.TYPE_IMS) != 0) {
+                Handler imsHandle = mImsConnection.getHandler();
+                imsHandle.sendMessage(imsHandle.obtainMessage(
+                        MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_FAIL, Integer.valueOf(cause)));
+            } else if ((apnTypes & ApnSetting.TYPE_EMERGENCY) != 0) {
+                Handler emcHandle = mEmcConnection.getHandler();
+                emcHandle.sendMessage(emcHandle.obtainMessage(
+                        MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_FAIL, Integer.valueOf(cause)));
+            } else {
+                loge("UnKnown APN type bitmask: 0x" + Integer.toHexString(apnTypes));
             }
         }
     };
@@ -211,9 +222,11 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
         synchronized (mLock) {
             mIsEnable = true;
 
-            IntentFilter filter = new IntentFilter();
-            filter.addAction(TelephonyManager.ACTION_PRECISE_DATA_CONNECTION_STATE_CHANGED);
-            mContext.registerReceiver(mReceiver, filter);
+            // Port: see mPreciseDataListener.
+            TelephonyManager tm = ((TelephonyManager) mContext.getSystemService(
+                    Context.TELEPHONY_SERVICE)).createForSubscriptionId(mSubId);
+            tm.listen(mPreciseDataListener,
+                    PhoneStateListener.LISTEN_PRECISE_DATA_CONNECTION_STATE);
         }
     }
 
@@ -222,7 +235,9 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
         synchronized (mLock) {
             if (mIsEnable) {
                 mIsEnable = false;
-                mContext.unregisterReceiver(mReceiver);
+                // Port: unregister the listener instead of a receiver.
+                ((TelephonyManager) mContext.getSystemService(Context.TELEPHONY_SERVICE))
+                        .listen(mPreciseDataListener, PhoneStateListener.LISTEN_NONE);
                 mImsConnection.disable();
                 mEmcConnection.disable();
             }
@@ -315,6 +330,10 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
 
         private NwAvailableCallback mNwAvailableCallback;
         private NwLostCallback mNwLostCallback;
+
+        // Port: ConnectivityManager.NETID_UNSET (0) is hidden in the connectivity
+        // module since Android 12. Same value, kept local.
+        private static final int NETID_UNSET = 0;
 
         private int mNetworkId;
         private long mNetworkHandle = NETID_UNSET;
@@ -443,7 +462,8 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
                         break;
                     case MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_FAIL:
                         releaseNetwork();
-                        rejectNetworkRequest(mFailCauses.get((String)msg.obj));
+                        // Port: msg.obj is an Integer cause; see mPreciseDataListener.
+                        rejectNetworkRequest(((Integer) msg.obj).intValue());
                         transitionTo(mInactiveState);
                         break;
                     case MSG_ID_WRAP_IMSM_IMSPA_PDN_ACT_COMPLETED:
@@ -801,7 +821,8 @@ public class DataDispatcher implements ImsEventDispatcher.VaEventDispatcher {
                 NetworkInfo netInfo = mConnectivityManager.getNetworkInfo(network);
                 logd("onAvailable: networInfo: " + netInfo);
 
-                mNetworkId = network.netId;
+                // Port: Network.netId is not accessible; use getNetId().
+                mNetworkId = network.getNetId();
                 mNetworkHandle = network.getNetworkHandle();
                 mInterface = mLink.getInterfaceName();
                 mConn.sendMessage(mConn.obtainMessage(

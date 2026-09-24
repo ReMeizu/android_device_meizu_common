@@ -74,6 +74,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
+import com.mediatek.ims.config.ImsConfigContract;
 import com.mediatek.ims.feature.MtkImsSmsImpl;
 import com.mediatek.ims.ImsCommonUtil;
 import com.mediatek.ims.ImsService;
@@ -419,6 +420,21 @@ public class MtkMmTelFeature extends MmTelFeature {
                 int capConverted = convertCapability(cap.getCapability(), cap.getRadioTech());
                 int radioTechConverted = REG_TECH_TO_NET_TYPE.getOrDefault(cap.getRadioTech(),
                         ImsRegistrationImplBase.REGISTRATION_TECH_NONE);
+                if (!ImsConfigContract.Validator.isValidFeatureId(capConverted)) {
+                    // Port: the framework may ask for capabilities the MediaTek config
+                    // storage has no row for (UT maps to feature id 4, SMS to none).
+                    // ImsConfigProvider throws IllegalArgumentException for them in
+                    // this process, so report an error instead. UT/XCAP is not supported.
+                    log("changeEnabledCapabilities - capability " + cap.getCapability()
+                            + " (radioTech " + cap.getRadioTech() + ") maps to feature id "
+                            + capConverted + ", which this config storage does not hold"
+                            + " -- reporting an error instead of writing it");
+                    if (c != null) {
+                        c.onChangeCapabilityConfigurationError(cap.getCapability(),
+                                cap.getRadioTech(), CAPABILITY_ERROR_GENERIC);
+                    }
+                    continue;
+                }
                 if (DEBUG) {
                     log("changeEnabledCapabilities - cap: " + capConverted + " radioTech: "
                             + radioTechConverted + " disabled");
@@ -448,6 +464,21 @@ public class MtkMmTelFeature extends MmTelFeature {
                 int capConverted = convertCapability(cap.getCapability(), cap.getRadioTech());
                 int radioTechConverted = REG_TECH_TO_NET_TYPE.getOrDefault(cap.getRadioTech(),
                         ImsRegistrationImplBase.REGISTRATION_TECH_NONE);
+                if (!ImsConfigContract.Validator.isValidFeatureId(capConverted)) {
+                    // Port: the framework may ask for capabilities the MediaTek config
+                    // storage has no row for (UT maps to feature id 4, SMS to none).
+                    // ImsConfigProvider throws IllegalArgumentException for them in
+                    // this process, so report an error instead. UT/XCAP is not supported.
+                    log("changeEnabledCapabilities - capability " + cap.getCapability()
+                            + " (radioTech " + cap.getRadioTech() + ") maps to feature id "
+                            + capConverted + ", which this config storage does not hold"
+                            + " -- reporting an error instead of writing it");
+                    if (c != null) {
+                        c.onChangeCapabilityConfigurationError(cap.getCapability(),
+                                cap.getRadioTech(), CAPABILITY_ERROR_GENERIC);
+                    }
+                    continue;
+                }
                 if (DEBUG) {
                     log("changeEnabledCapabilities - cap: " + capConverted + " radioTech: "
                             + radioTechConverted + " enabled");

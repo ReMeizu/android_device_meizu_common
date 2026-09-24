@@ -61,6 +61,10 @@ public class ImsManagerOemPluginBase implements ImsManagerOemPlugin {
     public void updateImsServiceConfig(Context context,
                                        int phoneId,
                                        boolean force) {
-        ImsManager.updateImsServiceConfig(context, phoneId, force);
+        // Port: the static and `force` overloads of updateImsServiceConfig() are
+        // gone; the no-argument method is the old force == true path, which is
+        // what every caller here passes. It returns early without a valid subId,
+        // so the ICC_ABSENT caller is a no-op; the phone process still handles it.
+        ImsManager.getInstance(context, phoneId).updateImsServiceConfig();
     }
 }

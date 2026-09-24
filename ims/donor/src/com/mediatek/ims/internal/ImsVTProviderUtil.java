@@ -287,7 +287,10 @@ public class ImsVTProviderUtil {
         private Context             mContext;
 
         public VTPhoneStateListener(Integer subId) {
-            super(subId);
+            // Port: PhoneStateListener(Integer) throws for targetSdk >= Q. The
+            // subscription comes from the TelephonyManager instance the listener is
+            // registered through, which also fills in mSubId.
+            super();
         }
 
         public void setOwner(ImsVTProviderUtil owner) {
@@ -601,7 +604,10 @@ public class ImsVTProviderUtil {
 
                     VTPhoneStateListener listener = new VTPhoneStateListener(Integer.valueOf(subId));
 
-                    mTelephonyManager.listen(listener, PhoneStateListener.LISTEN_SERVICE_STATE);
+                    // Port: the subscription comes from the TelephonyManager instance,
+                    // not from the listener (see VTPhoneStateListener above).
+                    mTelephonyManager.createForSubscriptionId(subId)
+                            .listen(listener, PhoneStateListener.LISTEN_SERVICE_STATE);
                     mPhoneServicesStateListeners.put(Integer.valueOf(subId), listener);
 
                 } else {

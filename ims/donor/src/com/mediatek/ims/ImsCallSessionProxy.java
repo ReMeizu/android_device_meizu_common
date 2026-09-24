@@ -2321,6 +2321,11 @@ public class ImsCallSessionProxy extends ImsCallSessionImplBase {
                             logWithCallId("handleMessage() : get disconnect cause from +CEER", ImsCallLogLevel.DEBUG);
 
                             LastCallFailCause failCause = (LastCallFailCause) ar.result;
+                            if (failCause == null) {
+                                // Port: the transport may answer without a payload.
+                                failCause = new LastCallFailCause();
+                                failCause.causeCode = CallFailCause.NORMAL_CLEARING;
+                            }
                             sipCauseCode = imsReasonInfoCodeFromRilReasonCode(failCause.causeCode);
                             /// M: Release 12, ECC redial with NW assigned category @{
                             if (sipCauseCode == MtkImsReasonInfo.CODE_SIP_REDIRECTED_EMERGENCY) {
