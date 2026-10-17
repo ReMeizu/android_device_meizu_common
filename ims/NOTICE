@@ -1,0 +1,32 @@
+MediaTek IMS service for legacy MT67xx vendors
+==============================================
+
+donor/
+    MediaTek ImsService source, obtained from
+    https://github.com/CyberJalagam/ImsService (branch t-alps-p0.mp1-V5.237,
+    commit db7358b). MediaTek retains copyright. These files are subject to
+    the MediaTek license terms stated in each file header; see also
+    donor/NOTICE for the third-party notices shipped with it.
+
+src/com/mediatek/ims/ImsService.java
+src/com/mediatek/ims/ImsApp.java
+src/com/mediatek/ims/MtkDynamicImsService.java
+src/com/mediatek/ims/plugin/impl/LegacyComponentFactoryBase.java
+    Modified copies of donor files. MediaTek retains copyright; the MediaTek
+    license terms in their headers apply.
+
+compat/src/com/android/ims/ImsServiceBase.java
+    Copyright (C) 2015 The Android Open Source Project.
+    Licensed under the Apache License, Version 2.0.
+
+res-default/
+    Default resource values taken from a prebuilt build of the donor source.
+
+All other files (src/, src-m/, compat/, hidl-stubs/, the makefiles)
+    Licensed under the Apache License, Version 2.0
+    (SPDX-License-Identifier: Apache-2.0). The compat/ and hidl-stubs/ types
+    reproduce MediaTek interface names, signatures and constant values for
+    compatibility with the donor source.
+
+The redistribution status of the MediaTek files is the responsibility of the
+repository owner.
