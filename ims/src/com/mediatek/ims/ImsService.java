@@ -2364,6 +2364,16 @@ public class ImsService extends ImsServiceBase {
 
                     if (newImsRegInfo == ServiceState.STATE_IN_SERVICE) {
                         mRegWatchTries[mSocketId] = 0;
+                        // A drop that heals by itself must not be "recovered":
+                        // a CS-only USSD on LTE falls back to 2G for a few
+                        // seconds, IMS deregisters and the modem registers
+                        // again on return -- and the recovery scheduled for the
+                        // drop then fired about a second after the new
+                        // registration and tore it down again.
+                        if (hasMessages(EVENT_IMS_RECOVER)) {
+                            removeMessages(EVENT_IMS_RECOVER);
+                            log("IMS registered again -- pending recovery cancelled");
+                        }
                     }
                     mImsRegInfo[mSocketId] = newImsRegInfo;
                     notifyRegistrationStateChange(mSocketId, mImsRegInfo[mSocketId], false);
@@ -2663,6 +2673,11 @@ public class ImsService extends ImsServiceBase {
                     // Tear the vendor stack down so the next enable rebuilds it.
                     // A bare AT+EIMS toggle is not enough: the modem only runs
                     // its IMC handshake against a freshly started volte_imcb.
+                    if (isImsRegisteredOnAnyPhone()) {
+                        log("IMS recover: registered, nothing to recover (phone "
+                                + mSocketId + ")");
+                        break;
+                    }
                     log("IMS recover: disabling adapter (phone " + mSocketId + ")");
                     disableIms(mSocketId, false);
                     sendEmptyMessageDelayed(EVENT_IMS_REENABLE, 3000);
