@@ -2,7 +2,7 @@
 
 Shared by the Meizu MX6 (`m95`, MT6797), M5c (`m5c`, MT6737M) and M3 Note (`m3note`, MT6755) device trees.
 It goes to `device/meizu/common` through the local manifests in
-[android_local_manifests_meizu](https://github.com/nomorecoolnicknames/android_local_manifests_meizu).
+[android_local_manifests_meizu](https://github.com/ReMeizu/android_local_manifests_meizu).
 
 ## Platform patches
 
@@ -29,3 +29,9 @@ returns the project to the manifest revision.
 
 Each patch says in its message what it changes and why. Changes that only one of the devices needs are gated by
 device properties or by what the kernel and the blobs provide.
+
+## MediaTek IMS service
+
+`ims/` provides `MtkImsService` (`ims/ims.mk`), shared by MediaTek devices that
+require the legacy `com.mediatek.ims` service. See [ims/README.md](ims/README.md)
+and [ims/NOTICE](ims/NOTICE).
