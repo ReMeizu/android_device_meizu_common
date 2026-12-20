@@ -1,0 +1,73 @@
+From 3076b1a150a833991c9c55194d26242d8349bbbf Mon Sep 17 00:00:00 2001
+From: Arslan Sar <arslansar@mail.ru>
+Date: Sat, 19 Dec 2026 13:11:01 +0500
+Subject: [PATCH] gd: hci: drop stray command complete/status events without a
+ waiting command
+
+The MediaTek Bluetooth HAL of the Meizu M5c (MT6737M) can pass a
+COMMAND_COMPLETE event with vendor OpCode 0xfcbd (Unknown OpCode: 64701)
+to the stack when no command is outstanding.  HciLayer::impl::on_hci_event()
+asserts that such an event carries OpCode::NONE while command_queue_ is
+empty, which aborts com.android.bluetooth during pairing:
+
+  assertion 'op_code == OpCode::NONE' failed - Received COMMAND_COMPLETE
+  event with OpCode 0xfcbd (Unknown OpCode: 64701) without a waiting command
+  (is the HAL sending commands, but not handling the events?)
+
+Log and drop stray COMMAND_COMPLETE/COMMAND_STATUS events with a non-NONE
+opcode while the queue is empty instead of aborting.  OpCode::NONE
+flow-control events keep going through the normal handler so
+send_next_command() is still called.
+
+Change-Id: I8b60f89213b9fe098f69be57bc657c8d11d8cb4c
+---
+ system/gd/hci/hci_layer.cc | 29 +++++++++++++++++++++--------
+ 1 file changed, 21 insertions(+), 8 deletions(-)
+
+diff --git a/system/gd/hci/hci_layer.cc b/system/gd/hci/hci_layer.cc
+index 9c23529..3042535 100644
+--- a/system/gd/hci/hci_layer.cc
++++ b/system/gd/hci/hci_layer.cc
+@@ -338,19 +338,32 @@ struct HciLayer::impl {
+           auto view = CommandCompleteView::Create(event);
+           ASSERT(view.IsValid());
+           auto op_code = view.GetCommandOpCode();
+-          ASSERT_LOG(op_code == OpCode::NONE,
+-            "Received %s event with OpCode 0x%02hx (%s) without a waiting command"
+-            "(is the HAL sending commands, but not handling the events?)",
+-            EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++          // Some vendor HALs/controllers send COMMAND_COMPLETE events for
++          // commands that were not issued by the stack (observed: OpCode
++          // 0xfcbd on the MediaTek MT6737M Bluetooth core of the Meizu M5c
++          // during pairing).  The old ASSERT_LOG aborted the Bluetooth
++          // process when command_queue_ was empty; drop the stray event and
++          // keep running.  OpCode::NONE flow-control events still go through
++          // so send_next_command() is called as required by the spec.
++          if (op_code != OpCode::NONE) {
++            LOG_ERROR(
++              "Dropping %s event with OpCode 0x%02hx (%s) without a waiting command "
++              "(is the HAL sending commands, but not handling the events?)",
++              EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++            return;
++          }
+       }
+       if (event_code == EventCode::COMMAND_STATUS) {
+           auto view = CommandStatusView::Create(event);
+           ASSERT(view.IsValid());
+           auto op_code = view.GetCommandOpCode();
+-          ASSERT_LOG(op_code == OpCode::NONE,
+-            "Received %s event with OpCode 0x%02hx (%s) without a waiting command"
+-            "(is the HAL sending commands, but not handling the events?)",
+-            EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++          if (op_code != OpCode::NONE) {
++            LOG_ERROR(
++              "Dropping %s event with OpCode 0x%02hx (%s) without a waiting command "
++              "(is the HAL sending commands, but not handling the events?)",
++              EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++            return;
++          }
+       }
+       std::unique_ptr<CommandView> no_waiting_command{nullptr};
+       log_hci_event(no_waiting_command, event, module_.GetDependency<storage::StorageModule>());
+-- 
+2.56.1
