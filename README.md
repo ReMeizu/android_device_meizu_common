@@ -18,6 +18,14 @@ The power service is built in each product's Soong namespace. Edit
 duration, frequencies or driver paths. The M3 Note product keeps separate
 audio policies for its M681 and L681 variants.
 
+## Radio service
+
+The [SIM Access Profile implementation](ril/sap_service.cpp) is shared by
+M5c and [the MX6 radio tree](https://github.com/ReMeizu/android_hardware_ril/tree/lineage-20.0).
+Each module supplies its own `libril/sap_profile.h`, HIDL version, SIM count
+and nanopb field width. The service and the radio daemon use the same
+callback declaration for that product.
+
 ## Platform patches
 
 These devices run Nougat-era MediaTek vendor blobs on 3.18 and 4.9 kernels. A few things they need can only be
