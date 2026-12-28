@@ -20,11 +20,12 @@ audio policies for its M681 and L681 variants.
 
 ## Radio service
 
-The [SIM Access Profile implementation](ril/sap_service.cpp) is shared by
-M5c and [the MX6 radio tree](https://github.com/ReMeizu/android_hardware_ril/tree/lineage-20.0).
-Each module supplies its own `libril/sap_profile.h`, HIDL version, SIM count
-and nanopb field width. The service and the radio daemon use the same
-callback declaration for that product.
+M5c, M3 Note and [MX6](https://github.com/ReMeizu/android_hardware_ril/tree/lineage-20.0)
+share the [SIM Access Profile service](ril/sap_service.cpp). M5c and M3 Note
+also share [HIDL 1.0 build rules and the radio daemon](ril/mtk). The M681
+callback table includes a request acknowledgement slot. M5c uses the
+socket entry point and a different initial attach APN layout. MX6 retains
+its HIDL 1.1 interface and 32-bit nanopb field width.
 
 ## Platform patches
 
