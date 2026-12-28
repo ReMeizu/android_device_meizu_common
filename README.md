@@ -8,6 +8,7 @@ Sync it to `device/meizu/common` with the matching device tree from the
 
 | Products | Shared code | Board-specific inputs |
 | --- | --- | --- |
+| M2 Note and M5s | [MT6753 services and permissions](products/mt6753.mk) | Memtrack selection, USB, kernel and thermal policy |
 | M6 and M6T | [MT6750 product](products/mt6750.mk) | Init scripts, overlays, Wi-Fi files and vendor libraries |
 | M681 and L681 | [MT6755 HIDL packages](products/m3note-legacy.mk) | Kernel, init and feature declarations |
 | M5c, MX6 and unified M3 Note | [AIDL Power HAL](power/fleet) and [audio defaults](audio/volume-and-routing.mk) | Power profiles, mixer and audio policies |
