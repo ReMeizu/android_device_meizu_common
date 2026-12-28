@@ -1,8 +1,22 @@
 # Common tree for Meizu MediaTek devices (LineageOS 20.0)
 
-Shared by the Meizu MX6 (`m95`, MT6797), M5c (`m5c`, MT6737M) and M3 Note (`m3note`, MT6755) device trees.
-It goes to `device/meizu/common` through the local manifests in
-[android_local_manifests_meizu](https://github.com/ReMeizu/android_local_manifests_meizu).
+Shared device support for Meizu phones on LineageOS 20.0.
+Sync it to `device/meizu/common` with the matching device tree from the
+[local manifests](https://github.com/ReMeizu/android_local_manifests_meizu).
+
+## Product rules
+
+| Products | Shared code | Board-specific inputs |
+| --- | --- | --- |
+| M6 and M6T | [MT6750 product](products/mt6750.mk) | Init scripts, overlays, Wi-Fi files and vendor libraries |
+| M681 and L681 | [MT6755 HIDL packages](products/m3note-legacy.mk) | Kernel, init and feature declarations |
+| M5c, MX6 and unified M3 Note | [AIDL Power HAL](power/fleet) and [audio defaults](audio/volume-and-routing.mk) | Power profiles, mixer and audio policies |
+| M5c | [Bluetooth profile switches](bluetooth/profiles.mk) | Controller transport and address |
+
+The power service is built in each product's Soong namespace. Edit
+`configs/power/fleet_power.json` in the device tree to change its boost
+duration, frequencies or driver paths. The M3 Note product keeps separate
+audio policies for its M681 and L681 variants.
 
 ## Platform patches
 

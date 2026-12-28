@@ -1,0 +1,25 @@
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Keep Config.h in the consuming schema directory. Engine.h and Adpf.h
+// must see the same Config definition as the service compiling them.
+
+cc_library_headers {
+    name: "meizu_common_power_headers",
+    vendor_available: true,
+    export_include_dirs: ["."],
+}
+
+filegroup {
+    name: "meizu_common_power_engine_srcs",
+    srcs: [
+        "Adpf.cpp",
+        "Engine.cpp",
+        "HintSession.cpp",
+    ],
+}
+
+filegroup {
+    name: "meizu_common_power_vintf_xml",
+    srcs: ["android.hardware.power-service.meizu.xml"],
+}

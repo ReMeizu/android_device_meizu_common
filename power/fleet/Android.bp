@@ -1,0 +1,51 @@
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+// Shared Power HAL inputs for /vendor/etc/power/fleet_power.json schema.
+
+cc_library_headers {
+    name: "meizu_common_power_fleet_headers",
+    vendor_available: true,
+    export_include_dirs: ["."],
+}
+
+filegroup {
+    name: "meizu_common_power_fleet_srcs",
+    srcs: [
+        "Config.cpp",
+        "Power.cpp",
+        "main.cpp",
+    ],
+}
+
+filegroup {
+    name: "meizu_common_power_fleet_rc",
+    srcs: ["android.hardware.power-service.meizu.rc"],
+}
+
+// Keep the binary in each device namespace so unrelated products never export it.
+cc_defaults {
+    name: "meizu_common_power_service_defaults",
+    relative_install_path: "hw",
+    init_rc: [":meizu_common_power_fleet_rc"],
+    vintf_fragments: [":meizu_common_power_vintf_xml"],
+    vendor: true,
+    header_libs: [
+        "meizu_common_power_headers",
+        "meizu_common_power_fleet_headers",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "android.hardware.power-V3-ndk",
+    ],
+    static_libs: ["libjsoncpp"],
+    srcs: [
+        ":meizu_common_power_fleet_srcs",
+        ":meizu_common_power_engine_srcs",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}
